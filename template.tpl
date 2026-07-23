@@ -133,11 +133,11 @@ if (data.tagType === "landing") {
     const ttl = 1000*60*60*24*30;
     const parts = soluteclid.split(" ", 2);
     const timespan = getTimestampMillis() - makeInteger(parts[0]);
-    if (timespan < ttl) {
-      let url = "https://cmodul.solutenetwork.com/conversion" + 
-          "?val=" + encodeUriComponent(data.value||0) + 
-          "&oid=" + encodeUriComponent(data.orderId) + 
-          "&factor=" + encodeUriComponent(data.factor||1) + 
+    if (parts[1] && timespan < ttl) {
+      let url = "https://cmodul.solutenetwork.com/conversion" +
+          "?val=" + encodeUriComponent(data.value||0) +
+          "&oid=" + encodeUriComponent(data.orderId||"") +
+          "&factor=" + encodeUriComponent(data.factor||1) +
           "&url=" + encodeUriComponent(parts[1]);
       sendPixel(url, data.gtmOnSuccess, data.gtmOnFailure);      
     } else {
@@ -367,6 +367,40 @@ scenarios:
     });
     mock('sendPixel', () => { sent = true; });
     runCode(mockData);
+    assertThat(sent).isEqualTo(false);
+    assertApi('sendPixel').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Conversion with an undefined Order ID sends an empty oid
+  code: |-
+    let capturedUrl;
+    const now = 1700000000000;
+    const mockData = { tagType: 'conversion', value: '10', factor: '1' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mock('getTimestampMillis', () => now);
+    mockObject('localStorage', {
+      getItem: () => (now - 1000) + ' https://shop.example/lp',
+      setItem: () => {},
+      removeItem: () => {}
+    });
+    mock('sendPixel', (url, onSuccess) => { capturedUrl = url; onSuccess(); });
+    runCode(mockData);
+    assertThat(capturedUrl).isEqualTo('https://cmodul.solutenetwork.com/conversion?val=10&oid=&factor=1&url=https%3A%2F%2Fshop.example%2Flp');
+    assertApi('sendPixel').wasCalled();
+- name: Conversion with a malformed stored click (no URL part) removes it and does not send
+  code: |-
+    let removedKey, sent = false;
+    const now = 1700000000000;
+    const mockData = { tagType: 'conversion', value: '10', orderId: 'x', factor: '1' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mock('getTimestampMillis', () => now);
+    mockObject('localStorage', {
+      getItem: () => '' + (now - 1000),
+      setItem: () => {},
+      removeItem: (k) => { removedKey = k; }
+    });
+    mock('sendPixel', () => { sent = true; });
+    runCode(mockData);
+    assertThat(removedKey).isEqualTo('soluteclid');
     assertThat(sent).isEqualTo(false);
     assertApi('sendPixel').wasNotCalled();
     assertApi('gtmOnSuccess').wasCalled();
