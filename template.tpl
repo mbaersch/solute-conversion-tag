@@ -37,6 +37,7 @@ ___TEMPLATE_PARAMETERS___
     "type": "SELECT",
     "name": "tagType",
     "displayName": "Tag Type",
+    "help": "Selects how this tag runs. 'Landingpage' should fire early on all entry pages: it reads the soluteclid click ID from the URL and stores the entry URL in localStorage, which is required for attribution. 'Conversion' fires on the purchase confirmation and reports the sale against the stored click.",
     "macrosInSelect": false,
     "selectItems": [
       {
@@ -61,6 +62,7 @@ ___TEMPLATE_PARAMETERS___
         "name": "value",
         "displayName": "Value",
         "simpleValueType": true,
+        "help": "Net order value as defined by solute: the goods total without VAT and without shipping. Do not enter the gross total including shipping.",
         "valueValidators": [
           {
             "type": "NON_EMPTY"
@@ -73,6 +75,7 @@ ___TEMPLATE_PARAMETERS___
         "name": "orderId",
         "displayName": "Order ID",
         "simpleValueType": true,
+        "help": "A unique ID for the order (oid), used by solute to identify the purchase. solute recommends passing a hash of the order number rather than the raw value; plain text also works.",
         "valueValidators": [],
         "defaultValue": ""
       },
@@ -81,6 +84,7 @@ ___TEMPLATE_PARAMETERS___
         "name": "factor",
         "displayName": "Factor (0 to 1)",
         "simpleValueType": true,
+        "help": "Attribution factor: solute's share of the sale (0 to 1, max. 2 decimals). Default 1 means 100%. Use a value below 1 only when the same sale is credited proportionally to several partners.",
         "valueValidators": [
           {
             "type": "NON_EMPTY"
