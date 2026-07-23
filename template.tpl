@@ -267,7 +267,109 @@ ___WEB_PERMISSIONS___
 
 ___TESTS___
 
-scenarios: []
+scenarios:
+- name: Landing with soluteclid stores the click and sends the landing pixel
+  code: |-
+    let stored, capturedUrl;
+    const mockData = { tagType: 'landing' };
+    mock('getUrl', () => 'https://shop.example/lp?soluteclid=abc123');
+    mock('getQueryParameters', (name) => name === 'soluteclid' ? 'abc123' : undefined);
+    mock('getTimestampMillis', () => 1700000000000);
+    mockObject('localStorage', {
+      getItem: () => null,
+      setItem: (k, v) => { stored = { key: k, value: v }; },
+      removeItem: () => {}
+    });
+    mock('sendPixel', (url, onSuccess, onFailure) => { capturedUrl = url; onSuccess(); });
+    runCode(mockData);
+    assertThat(stored.key).isEqualTo('soluteclid');
+    assertThat(stored.value).isEqualTo('1700000000000 https://shop.example/lp?soluteclid=abc123');
+    assertThat(capturedUrl).isEqualTo('https://cmodul.solutenetwork.com/landing?url=https%3A%2F%2Fshop.example%2Flp%3Fsoluteclid%3Dabc123');
+    assertApi('sendPixel').wasCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Landing without soluteclid does not store or send, but succeeds
+  code: |-
+    let setItemCalled = false;
+    const mockData = { tagType: 'landing' };
+    mock('getUrl', () => 'https://shop.example/lp');
+    mock('getQueryParameters', () => undefined);
+    mockObject('localStorage', {
+      getItem: () => null,
+      setItem: () => { setItemCalled = true; },
+      removeItem: () => {}
+    });
+    mock('sendPixel', () => {});
+    runCode(mockData);
+    assertThat(setItemCalled).isEqualTo(false);
+    assertApi('sendPixel').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Conversion with a fresh stored click sends the conversion pixel with params
+  code: |-
+    let capturedUrl;
+    const now = 1700000000000;
+    const mockData = { tagType: 'conversion', value: '49.90', orderId: 'hash-987', factor: '1' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mock('getTimestampMillis', () => now);
+    mockObject('localStorage', {
+      getItem: (k) => k === 'soluteclid' ? (now - 1000) + ' https://shop.example/lp?soluteclid=abc123' : null,
+      setItem: () => {},
+      removeItem: () => {}
+    });
+    mock('sendPixel', (url, onSuccess) => { capturedUrl = url; onSuccess(); });
+    runCode(mockData);
+    assertThat(capturedUrl).isEqualTo('https://cmodul.solutenetwork.com/conversion?val=49.90&oid=hash-987&factor=1&url=https%3A%2F%2Fshop.example%2Flp%3Fsoluteclid%3Dabc123');
+    assertApi('sendPixel').wasCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Conversion defaults empty value to 0 and empty factor to 1
+  code: |-
+    let capturedUrl;
+    const now = 1700000000000;
+    const mockData = { tagType: 'conversion', value: '', orderId: '', factor: '' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mock('getTimestampMillis', () => now);
+    mockObject('localStorage', {
+      getItem: () => (now - 1000) + ' https://shop.example/lp',
+      setItem: () => {},
+      removeItem: () => {}
+    });
+    mock('sendPixel', (url, onSuccess) => { capturedUrl = url; onSuccess(); });
+    runCode(mockData);
+    assertThat(capturedUrl).isEqualTo('https://cmodul.solutenetwork.com/conversion?val=0&oid=&factor=1&url=https%3A%2F%2Fshop.example%2Flp');
+    assertApi('sendPixel').wasCalled();
+- name: Conversion with an expired stored click removes it and does not send
+  code: |-
+    let removedKey, sent = false;
+    const now = 1700000000000;
+    const ttl = 1000*60*60*24*30;
+    const mockData = { tagType: 'conversion', value: '10', orderId: 'x', factor: '1' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mock('getTimestampMillis', () => now);
+    mockObject('localStorage', {
+      getItem: () => (now - ttl - 1) + ' https://shop.example/lp',
+      setItem: () => {},
+      removeItem: (k) => { removedKey = k; }
+    });
+    mock('sendPixel', () => { sent = true; });
+    runCode(mockData);
+    assertThat(removedKey).isEqualTo('soluteclid');
+    assertThat(sent).isEqualTo(false);
+    assertApi('sendPixel').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Conversion without a stored click just succeeds
+  code: |-
+    let sent = false;
+    const mockData = { tagType: 'conversion', value: '10', orderId: 'x', factor: '1' };
+    mock('getUrl', () => 'https://shop.example/thank-you');
+    mockObject('localStorage', {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {}
+    });
+    mock('sendPixel', () => { sent = true; });
+    runCode(mockData);
+    assertThat(sent).isEqualTo(false);
+    assertApi('sendPixel').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
 
 
 ___NOTES___
