@@ -2,6 +2,6 @@ homepage: "https://www.markus-baersch.de"
 documentation: "https://github.com/mbaersch/solute-conversion-tag#readme"
 versions:
   - sha: 93f5dac28c1d696fd1f3b348bea77441641eb3ed
-    changeNotes: guard order id
+    changeNotes: guard order id.
   - sha: c61caddbca5663f4ee3bde7904129fbceb070fc8
     changeNotes: initial release.
